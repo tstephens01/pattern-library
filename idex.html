@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pattern Library</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    body {
+      background-color: #f8f6f2;
+      color: #2d2926;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .terracotta-bg { background-color: #c25934; }
+    .terracotta-hover:hover { background-color: #a84927; }
+    .terracotta-text { color: #c25934; }
+    .terracotta-border { border-color: #c25934; }
+  </style>
+</head>
+<body class="min-h-screen p-4 md:p-8">
+  <div class="max-w-5xl mx-auto space-y-6">
+    
+    <!-- Top Header & Backup / Sync Controls -->
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-stone-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 rounded-xl terracotta-bg flex items-center justify-center text-white shrink-0">
+          <i data-lucide="folder-heart" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h1 class="text-2xl font-bold text-stone-900">Pattern Library</h1>
+          <p id="patternCount" class="text-sm text-stone-500">0 patterns saved</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Export / Import Backup -->
+        <button onclick="exportLibrary()" title="Download single backup file" class="px-3 py-2 text-sm font-medium bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl flex items-center gap-1.5 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          Export Backup
+        </button>
+        <label title="Restore from backup file" class="px-3 py-2 text-sm font-medium bg-stone-100 hover:bg-stone-200 text-stone-700 rounded-xl flex items-center gap-1.5 cursor-pointer transition">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          Import Backup
+          <input type="file" id="importInput" accept=".json" class="hidden" onchange="importLibrary(event)">
+        </label>
+
+        <!-- Google Drive Sync Button -->
+        <button id="driveSyncBtn" onclick="handleDriveSyncClick()" class="px-3 py-2 text-sm font-medium bg-purple-700 hover:bg-purple-800 text-white rounded-xl flex items-center gap-1.5 transition">
+          <i data-lucide="cloud" class="w-4 h-4"></i>
+          <span id="driveSyncLabel">Sync to Drive</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Google Drive Config Banner (Collapsible) -->
+    <div id="driveConfigPanel" class="hidden bg-purple-50 border border-purple-200 rounded-2xl p-4 text-sm text-purple-950 space-y-3">
+      <div class="flex items-start justify-between">
+        <div class="font-semibold flex items-center gap-2">
+          <i data-lucide="key" class="w-4 h-4 text-purple-700"></i>
+          Connect Your Google Drive (One-Time Setup)
+        </div>
+        <button onclick="toggleDriveConfig(false)" class="text-purple-600 hover:text-purple-900">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-purple-800">To save and load your library directly in your Google Drive, paste your Google Cloud OAuth Client ID below. (Leave blank if you prefer using Export/Import Backup files).</p>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input type="text" id="clientIdInput" placeholder="123456789-abcdef.apps.googleusercontent.com" class="flex-1 px-3 py-2 rounded-xl border border-purple-300 bg-white text-stone-800 focus:outline-none focus:border-purple-600">
+        <button onclick="saveClientId()" class="px-4 py-2 bg-purple-700 hover:bg-purple-800 text-white font-medium rounded-xl">Save & Connect</button>
+      </div>
+      <div id="driveActionsRow" class="hidden pt-2 border-t border-purple-200 flex flex-wrap gap-2">
+        <button onclick="pushToGoogleDrive()" class="px-3 py-1.5 bg-purple-700 hover:bg-purple-800 text-white rounded-lg font-medium flex items-center gap-1.5">
+          <i data-lucide="cloud-upload" class="w-4 h-4"></i> Save Library to Drive
+        </button>
+        <button onclick="pullFromGoogleDrive()" class="px-3 py-1.5 bg-white hover:bg-purple-100 text-purple-800 border border-purple-300 rounded-lg font-medium flex items-center gap-1.5">
+          <i data-lucide="cloud-download" class="w-4 h-4"></i> Load Library from Drive
+        </button>
+      </div>
+    </div>
+
+    <!-- Dropzone Card -->
+    <div id="dropzone" class="bg-white rounded-2xl p-6 shadow-sm border border-stone-200">
+      <div class="border-2 border-dashed border-stone-300 rounded-xl p-8 text-center space-y-4 transition hover:border-stone-400">
+        <div class="w-12 h-12 rounded-xl bg-orange-50 terracotta-text mx-auto flex items-center justify-center">
+          <i data-lucide="file-up" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h2 class="text-lg font-semibold text-stone-900">Drop pattern files here, or upload files / an entire folder</h2>
+          <p class="text-sm text-stone-500 mt-1">Select multiple files at once, or upload a whole folder to auto-sort into categories</p>
+        </div>
+        <div class="flex flex-wrap justify-center gap-3 pt-2">
+          <label class="px-4 py-2.5 bg-white border border-stone-300 hover:bg-stone-50 text-stone-800 font-medium rounded-xl cursor-pointer transition">
+            Upload Folder
+            <input type="file" id="folderInput" webkitdirectory directory multiple class="hidden" onchange="handleFiles(this.files)">
+          </label>
+          <label class="px-4 py-2.5 terracotta-bg terracotta-hover text-white font-medium rounded-xl cursor-pointer transition">
+            Browse Files
+            <input type="file" id="fileInput" multiple class="hidden" onchange="handleFiles(this.files)">
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Search & Category Filter Card -->
+    <div class="bg-white rounded-2xl p-6 shadow-sm border border-stone-200 space-y-4">
+      <div class="relative">
+        <i data-lucide="search" class="w-5 h-5 text-stone-400 absolute left-3.5 top-3"></i>
+        <input type="text" id="searchInput" oninput="renderPatterns()" placeholder="Search patterns by name, category, or subcategory..." class="w-full pl-11 pr-4 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:border-stone-500">
+      </div>
+      <div id="categoryPills" class="flex flex-wrap gap-2"></div>
+    </div>
+
+    <!-- Pattern List / Grid -->
+    <div id="patternGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+  </div>
+
+  <!-- Pattern Preview Modal -->
+  <div id="previewModal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="p-4 border-b border-stone-200 flex items-center justify-between">
+        <h3 id="modalTitle" class="font-bold text-lg text-stone-900 truncate pr-4">Pattern Preview</h3>
+        <div class="flex items-center gap-2">
+          <a id="modalDownloadBtn" download class="px-3 py-1.5 terracotta-bg text-white text-sm font-medium rounded-lg flex items-center gap-1">
+            <i data-lucide="download" class="w-4 h-4"></i> Download
+          </a>
+          <button onclick="closeModal()" class="p-1.5 text-stone-500 hover:text-stone-800 rounded-lg">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <div id="modalBody" class="p-4 overflow-auto flex-1 bg-stone-50 flex items-center justify-center min-h-[300px]"></div>
+    </div>
+  </div>
+
+  <script>
+    const DB_NAME = 'PatternLibraryDB';
+    const STORE_NAME = 'patterns';
+    const CATEGORIES = ['All', 'Clothes', 'Bags', 'Purses & Wallets', 'Quilts', 'Projector Patterns', 'Embroidery Files', 'SVG', 'Other'];
+    let selectedCategory = 'All';
+    let db;
+    let allPatterns = [];
+
+    // Initialize IndexedDB
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, 1);
+        request.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains(STORE_NAME)) {
+            database.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        request.onsuccess = (e) => {
+          db = e.target.result;
+          resolve(db);
+        };
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function autoCategorize(filename, path = '') {
+      const text = (filename + ' ' + path).toLowerCase();
+      if (text.endsWith('.pes') || text.endsWith('.dst') || text.endsWith('.jef') || text.endsWith('.exp') || text.endsWith('.vp3') || text.includes('embroidery')) return 'Embroidery Files';
+      if (text.endsWith('.svg')) return 'SVG';
+      if (text.includes('projector') || text.includes('a0')) return 'Projector Patterns';
+      if (text.includes('wallet') || text.includes('purse') || text.includes('pouch') || text.includes('clutch')) return 'Purses & Wallets';
+      if (text.includes('bag') || text.includes('tote') || text.includes('backpack') || text.includes('sling')) return 'Bags';
+      if (text.includes('quilt') || text.includes('block') || text.includes('fpp') || text.includes('patchwork')) return 'Quilts';
+      if (text.includes('shirt') || text.includes('dress') || text.includes('pants') || text.includes('top') || text.includes('skirt') || text.includes('hoodie')) return 'Clothes';
+      return 'Other';
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFiles(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      for (const file of fileList) {
+        const dataUrl = await fileToBase64(file);
+        const relPath = file.webkitRelativePath || '';
+        const category = autoCategorize(file.name, relPath);
+        const record = {
+          id: crypto.randomUUID(),
+          name: file.name,
+          category: category,
+          subcategory: relPath ? relPath.split('/')[0] : '',
+          type: file.type || 'application/octet-stream',
+          size: file.size,
+          dataUrl: dataUrl,
+          addedAt: new Date().toISOString()
+        };
+        await savePatternToDB(record);
+      }
+      await loadPatterns();
+    }
+
+    function savePatternToDB(record) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).put(record);
+        tx.oncomplete = () => resolve();
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function deletePattern(id) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        tx.objectStore(STORE_NAME).delete(id);
+        tx.oncomplete = async () => {
+          await loadPatterns();
+          resolve();
+        };
+        tx.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    function updateCategory(id, newCat) {
+      const item = allPatterns.find(p => p.id === id);
+      if (!item) return;
+      item.category = newCat;
+      savePatternToDB(item).then(() => loadPatterns());
+    }
+
+    function loadPatterns() {
+      return new Promise((resolve) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const req = tx.objectStore(STORE_NAME).getAll();
+        req.onsuccess = () => {
+          allPatterns = req.result || [];
+          renderCategories();
+          renderPatterns();
+          resolve();
+        };
+      });
+    }
+
+    function renderCategories() {
+      const container = document.getElementById('categoryPills');
+      container.innerHTML = '';
+      CATEGORIES.forEach(cat => {
+        const count = cat === 'All' ? allPatterns.length : allPatterns.filter(p => p.category === cat).length;
+        const active = selectedCategory === cat;
+        const btn = document.createElement('button');
+        btn.className = active
+          ? 'px-3.5 py-1.5 rounded-full text-sm font-medium terracotta-bg text-white transition'
+          : 'px-3.5 py-1.5 rounded-full text-sm font-medium bg-stone-100 hover:bg-stone-200 text-stone-700 transition';
+        btn.textContent = `${cat} (${count})`;
+        btn.onclick = () => {
+          selectedCategory = cat;
+          renderCategories();
+          renderPatterns();
+        };
+        container.appendChild(btn);
+      });
+      document.getElementById('patternCount').textContent = `${allPatterns.length} pattern${allPatterns.length === 1 ? '' : 's'} saved`;
+    }
+
+    function renderPatterns() {
+      const query = document.getElementById('searchInput').value.toLowerCase().trim();
+      const grid = document.getElementById('patternGrid');
+      const filtered = allPatterns.filter(p => {
+        const matchesCat = selectedCategory === 'All' || p.category === selectedCategory;
+        const matchesSearch = !query || p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query) || (p.subcategory && p.subcategory.toLowerCase().includes(query));
+        return matchesCat && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl p-12 text-center border border-stone-200 space-y-2">
+            <h3 class="text-lg font-semibold text-stone-800">No patterns found</h3>
+            <p class="text-sm text-stone-500">Upload files above or adjust your search filter.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(p => `
+        <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <h4 class="font-semibold text-stone-900 break-words line-clamp-2">${escapeHtml(p.name)}</h4>
+              <button onclick="deletePattern('${p.id}')" title="Delete" class="text-stone-400 hover:text-red-600 shrink-0">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="mt-2 flex items-center gap-2">
+              <select onchange="updateCategory('${p.id}', this.value)" class="text-xs bg-stone-100 border border-stone-200 rounded-lg px-2 py-1 text-stone-700">
+                ${CATEGORIES.filter(c => c !== 'All').map(c => `<option value="${c}" ${p.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+              <span class="text-xs text-stone-400">${(p.size / 1024).toFixed(1)} KB</span>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-stone-100 flex items-center justify-between">
+            <button onclick="openPreview('${p.id}')" class="text-sm font-medium terracotta-text hover:underline flex items-center gap-1">
+              <i data-lucide="eye" class="w-4 h-4"></i> Open / View
+            </button>
+            <a href="${p.dataUrl}" download="${escapeHtml(p.name)}" class="text-xs text-stone-500 hover:text-stone-800 flex items-center gap-1">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Save
+            </a>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function openPreview(id) {
+      const p = allPatterns.find(item => item.id === id);
+      if (!p) return;
+      document.getElementById('modalTitle').textContent = p.name;
+      const dl = document.getElementById('modalDownloadBtn');
+      dl.href = p.dataUrl;
+      dl.download = p.name;
+      const body = document.getElementById('modalBody');
+      if (p.type.includes('pdf') || p.name.toLowerCase().endsWith('.pdf')) {
+        body.innerHTML = `<iframe src="${p.dataUrl}" class="w-full h-[70vh] rounded-lg border border-stone-200"></iframe>`;
+      } else if (p.type.startsWith('image/') || p.name.toLowerCase().endsWith('.svg')) {
+        body.innerHTML = `<img src="${p.dataUrl}" class="max-h-[70vh] max-w-full rounded-lg shadow">`;
+      } else {
+        body.innerHTML = `<div class="text-center space-y-2 p-8"><p class="font-medium text-stone-700">Preview not available for this file format (${escapeHtml(p.name)}).</p><p class="text-sm text-stone-500">Click Download above to open it in your embroidery or cutting software.</p></div>`;
+      }
+      document.getElementById('previewModal').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('previewModal').classList.add('hidden');
+      document.getElementById('modalBody').innerHTML = '';
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    // --- EXPORT / IMPORT BACKUP ---
+    function exportLibrary() {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        patterns: allPatterns
+      };
+      const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pattern-library-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function importLibrary(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const items = Array.isArray(parsed) ? parsed : (parsed.patterns || []);
+        for (const item of items) {
+          if (item.id && item.name && item.dataUrl) {
+            await savePatternToDB(item);
+          }
+        }
+        await loadPatterns();
+        alert(`Imported ${items.length} pattern(s) successfully!`);
+      } catch (err) {
+        alert('Could not read backup file. Make sure it is a valid Pattern Library JSON backup.');
+      }
+      event.target.value = '';
+    }
+
+    // --- GOOGLE DRIVE SYNC ---
+    let tokenClient;
+    let accessToken = null;
+    const DRIVE_FILE_NAME = 'pattern-library-sync.json';
+
+    function toggleDriveConfig(show) {
+      const panel = document.getElementById('driveConfigPanel');
+      if (show === undefined) panel.classList.toggle('hidden');
+      else if (show) panel.classList.remove('hidden');
+      else panel.classList.add('hidden');
+    }
+
+    function saveClientId() {
+      const val = document.getElementById('clientIdInput').value.trim();
+      if (!val) {
+        alert('Please enter a valid Google OAuth Client ID.');
+        return;
+      }
+      localStorage.setItem('gdrive_client_id', val);
+      initGoogleAuth(val);
+      document.getElementById('driveActionsRow').classList.remove('hidden');
+    }
+
+    function initGoogleAuth(clientId) {
+      if (!window.google || !google.accounts) return;
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: (tokenResponse) => {
+          if (tokenResponse && tokenResponse.access_token) {
+            accessToken = tokenResponse.access_token;
+            document.getElementById('driveSyncLabel').textContent = 'Drive Connected';
+            document.getElementById('driveActionsRow').classList.remove('hidden');
+          }
+        },
+      });
+    }
+
+    function handleDriveSyncClick() {
+      const savedId = localStorage.getItem('gdrive_client_id');
+      toggleDriveConfig(true);
+      if (savedId) {
+        document.getElementById('clientIdInput').value = savedId;
+        document.getElementById('driveActionsRow').classList.remove('hidden');
+        if (!tokenClient) initGoogleAuth(savedId);
+        if (!accessToken && tokenClient) tokenClient.requestAccessToken();
+      }
+    }
+
+    async function ensureToken() {
+      if (accessToken) return accessToken;
+      return new Promise((resolve, reject) => {
+        if (!tokenClient) return reject('Google Auth not initialized');
+        tokenClient.callback = (resp) => {
+          if (resp.error) reject(resp);
+          else {
+            accessToken = resp.access_token;
+            resolve(accessToken);
+          }
+        };
+        tokenClient.requestAccessToken({ prompt: 'consent' });
+      });
+    }
+
+    async function pushToGoogleDrive() {
+      try {
+        const token = await ensureToken();
+        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=name='${DRIVE_FILE_NAME}' and trashed=false&fields=files(id,name)`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const searchData = await searchRes.json();
+        const existingFile = searchData.files && searchData.files[0];
+
+        const payload = JSON.stringify({ version: 1, updatedAt: new Date().toISOString(), patterns: allPatterns });
+        const metadata = { name: DRIVE_FILE_NAME, mimeType: 'application/json' };
+        const form = new FormData();
+        form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+        form.append('file', new Blob([payload], { type: 'application/json' }));
+
+        const url = existingFile
+          ? `https://www.googleapis.com/upload/drive/v3/files/${existingFile.id}?uploadType=multipart`
+          : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+        const method = existingFile ? 'PATCH' : 'POST';
+
+        const uploadRes = await fetch(url, {
+          method,
+          headers: { Authorization: `Bearer ${token}` },
+          body: form
+        });
+        if (uploadRes.ok) alert('Library saved to your Google Drive!');
+        else alert('Failed to save to Google Drive.');
+      } catch (e) {
+        alert('Google Drive sync error: ' + (e.message || e));
+      }
+    }
+
+    async function pullFromGoogleDrive() {
+      try {
+        const token = await ensureToken();
+        const searchRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=name='${DRIVE_FILE_NAME}' and trashed=false&fields=files(id,name)`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const searchData = await searchRes.json();
+        const existingFile = searchData.files && searchData.files[0];
+        if (!existingFile) {
+          alert('No saved Pattern Library file found in your Google Drive yet.');
+          return;
+        }
+        const fileRes = await fetch(`https://www.googleapis.com/drive/v3/files/${existingFile.id}?alt=media`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const data = await fileRes.json();
+        const items = data.patterns || [];
+        for (const item of items) {
+          if (item.id && item.name && item.dataUrl) await savePatternToDB(item);
+        }
+        await loadPatterns();
+        alert(`Loaded ${items.length} pattern(s) from Google Drive!`);
+      } catch (e) {
+        alert('Google Drive load error: ' + (e.message || e));
+      }
+    }
+
+    // Drag and drop support
+    const dropzone = document.getElementById('dropzone');
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      if (e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+    });
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', async () => {
+      lucide.createIcons();
+      await initDB();
+      await loadPatterns();
+      const savedId = localStorage.getItem('gdrive_client_id');
+      if (savedId) {
+        document.getElementById('clientIdInput').value = savedId;
+        initGoogleAuth(savedId);
+      }
+    });
+  </script>
+</body>
+</html>
